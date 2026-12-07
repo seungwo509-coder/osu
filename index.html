@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2e9">
+  <title>노랑이의 낙서 여행</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Jua&display=swap');
+
+    :root {
+      color-scheme: light;
+      --ink: #26352f;
+      --paper: #f5f2e9;
+      --muted: #78827a;
+      --green: #355b49;
+      --yellow: #f6ca45;
+      --line: #deddd1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 48% 43%, #fffdf6 0%, #f5f2e9 65%, #eae8dd 100%);
+      color: var(--ink);
+      font-family: "Jua", "Trebuchet MS", sans-serif;
+    }
+
+    button { font: inherit; }
+
+    .app {
+      width: min(1120px, calc(100vw - 48px));
+      position: relative;
+    }
+
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 4px 14px;
+      color: var(--muted);
+      font: 11px "DM Mono", monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .brand { display: flex; align-items: center; gap: 9px; color: var(--ink); }
+    .brand-mark {
+      width: 12px; height: 12px; display: inline-block;
+      background: var(--yellow); border: 2px solid var(--ink); transform: rotate(8deg);
+    }
+
+    .game-shell {
+      position: relative;
+      overflow: hidden;
+      border: 2px solid var(--ink);
+      border-radius: 5px;
+      background: #e8f1e9;
+      box-shadow: 8px 9px 0 rgba(38, 53, 47, .12);
+      isolation: isolate;
+    }
+
+    canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
+
+    .hud {
+      position: absolute;
+      z-index: 2;
+      inset: 18px 20px auto;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .hud-left { display: grid; gap: 7px; }
+    .stage-label, .progress-label {
+      width: fit-content;
+      padding: 7px 10px;
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      background: rgba(255, 253, 246, .88);
+      color: var(--ink);
+      font: 11px "DM Mono", monospace;
+      letter-spacing: .06em;
+    }
+    .progress-label { color: var(--muted); border-color: #9da69c; }
+    .hud-right { display: flex; gap: 8px; pointer-events: auto; }
+    .icon-button {
+      width: 38px; height: 38px;
+      display: grid; place-items: center;
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      background: rgba(255, 253, 246, .92);
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform .15s, background .15s;
+    }
+    .icon-button:hover { background: white; transform: translateY(-2px); }
+    .icon-button svg { width: 17px; height: 17px; }
+
+    .overlay {
+      position: absolute;
+      z-index: 3;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(36, 52, 45, .2);
+      backdrop-filter: blur(3px);
+    }
+    .overlay[hidden], .hud[hidden] { display: none; }
+    .card {
+      width: min(440px, 100%);
+      padding: 32px 38px 30px;
+      border: 2px solid var(--ink);
+      border-radius: 5px;
+      background: var(--paper);
+      box-shadow: 7px 8px 0 rgba(38, 53, 47, .2);
+      text-align: center;
+      animation: pop-in .24s ease-out both;
+    }
+    .card.stage-picker { width: min(900px, 100%); padding: 26px 28px 22px; }
+    .stage-options { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+    .stage-card {
+      min-width: 0;
+      min-height: 132px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 12px;
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      background: #fffdf6;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      transition: transform .15s, background .15s;
+    }
+    .stage-card:hover { transform: translateY(-3px); background: #f7edc9; }
+    .stage-card:focus-visible { outline: 3px solid #e6a637; outline-offset: 2px; }
+    .stage-number { color: #78827a; font: 10px "DM Mono", monospace; letter-spacing: .08em; }
+    .stage-name { font-size: 15px; line-height: 1.35; }
+    .stage-difficulty { color: #78827a; font-size: 11px; }
+    @keyframes pop-in {
+      from { opacity: 0; transform: translateY(8px) scale(.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .eyebrow {
+      margin: 0 0 10px;
+      color: #78827a;
+      font: 10px "DM Mono", monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(29px, 5vw, 43px); letter-spacing: -.04em; line-height: 1.08; }
+    .hero-square {
+      width: 36px; height: 36px;
+      display: block; margin: 0 auto 13px;
+      border: 2px solid var(--ink); border-radius: 2px;
+      background: var(--yellow);
+      box-shadow: 4px 4px 0 rgba(38, 53, 47, .16);
+      transform: rotate(-9deg);
+    }
+    .description { max-width: 300px; margin: 13px auto 22px; color: #66736b; font-size: 15px; line-height: 1.65; }
+    .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .action {
+      min-height: 43px;
+      padding: 10px 14px;
+      border: 1.5px solid var(--ink);
+      border-radius: 3px;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s, background .15s;
+    }
+    .action:hover { transform: translateY(-2px); box-shadow: 0 3px 0 rgba(38, 53, 47, .15); }
+    .action.primary { background: var(--green); color: #fffdf6; }
+    .action.primary:hover { background: #294a3a; }
+    .action:focus-visible, .icon-button:focus-visible { outline: 3px solid #e6a637; outline-offset: 3px; }
+    .menu-note { min-height: 18px; margin: 14px 0 0; color: var(--muted); font-size: 12px; }
+
+    .help {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 14px 4px 0;
+      color: #778078;
+      font-size: 12px;
+    }
+    .controls { display: flex; align-items: center; gap: 7px; }
+    kbd {
+      min-width: 24px; padding: 3px 6px;
+      border: 1px solid #c9c9bd; border-bottom-width: 2px;
+      border-radius: 3px; background: #fffdf6;
+      color: #435149; font: 10px "DM Mono", monospace; text-align: center;
+    }
+
+    @media (max-width: 650px) {
+      .app { width: calc(100vw - 24px); }
+      .topline { margin-bottom: 9px; }
+      .hud { inset: 10px 10px auto; }
+      .stage-label, .progress-label { padding: 5px 7px; font-size: 9px; }
+      .icon-button { width: 32px; height: 32px; }
+      .card { padding: 25px 22px 22px; }
+      .card.stage-picker { padding: 18px 14px 14px; }
+      .stage-options { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+      .stage-card { min-height: 104px; padding: 7px 5px; }
+      .stage-name { font-size: 11px; }
+      .stage-difficulty { font-size: 9px; }
+      .help { font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topline">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span> DOODLE RUN / 01</div>
+      <span>작은 모험, 다섯 장</span>
+    </header>
+    <section class="game-shell" aria-label="노랑이의 낙서 여행 게임">
+      <canvas id="game" aria-label="플랫포머 게임 화면"></canvas>
+      <div class="hud" id="hud" hidden>
+        <div class="hud-left">
+          <div class="stage-label" id="stageLabel">STAGE 1 / 5</div>
+          <div class="progress-label" id="progressLabel">낙서 길을 달려요</div>
+          <div class="progress-label" id="deathLabel">DEATHS 0</div>
+        </div>
+        <div class="hud-right">
+          <button class="icon-button" id="restartButton" aria-label="스테이지 재시작" title="재시작">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.64 6.36"/><path d="M3 4v7h7"/></svg>
+          </button>
+          <button class="icon-button" id="menuButton" aria-label="메뉴 열기" title="메뉴">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="overlay" id="overlay">
+        <div class="card">
+          <span class="hero-square" aria-hidden="true"></span>
+          <p class="eyebrow" id="eyebrow">A LITTLE PLATFORM ADVENTURE</p>
+          <h1 id="cardTitle">노랑이의<br>낙서 여행</h1>
+          <p class="description" id="cardDescription">공중에 둥둥 떠 있는 낙서들 사이로,<br>다섯 장의 모험을 시작해 봐요.</p>
+          <div class="button-row" id="buttonRow">
+            <button class="action primary" id="startButton">게임 시작</button>
+            <button class="action" id="quitButton">게임 종료</button>
+          </div>
+          <p class="menu-note" id="menuNote" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+    <footer class="help">
+      <span class="controls"><kbd>←</kbd><kbd>→</kbd> 이동 <kbd>SPACE</kbd> 점프</span>
+      <span>끝의 깃발을 향해!</span>
+    </footer>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const overlay = document.getElementById("overlay");
+      const hud = document.getElementById("hud");
+      const stageLabel = document.getElementById("stageLabel");
+      const progressLabel = document.getElementById("progressLabel");
+      const deathLabel = document.getElementById("deathLabel");
+      const cardTitle = document.getElementById("cardTitle");
+      const cardDescription = document.getElementById("cardDescription");
+      const eyebrow = document.getElementById("eyebrow");
+      const buttonRow = document.getElementById("buttonRow");
+      const menuNote = document.getElementById("menuNote");
+      const startButton = document.getElementById("startButton");
+      const quitButton = document.getElementById("quitButton");
+      const restartButton = document.getElementById("restartButton");
+      const menuButton = document.getElementById("menuButton");
+
+      const W = 960;
+      const H = 540;
+      const GRAVITY = 1550;
+      const stageNames = ["1", "2", "3", "4", "5"];
+      const stageLayouts = [
+        {
+          length: 3000,
+          platforms: [[0, 480, 430], [570, 360, 430], [1010, 410, 410], [1500, 330, 430], [1900, 370, 405], [2350, 650, 430]],
+          ledges: [[330, 105, 350], [755, 115, 325], [1240, 110, 340], [1740, 100, 330], [2140, 105, 325]],
+          spikes: [[720, 42], [1625, 48]],
+          ice: [[1060, 170]],
+          drops: [900, 2000],
+          mice: [[610, 690], [1950, 2040]],
+          fires: [1040, 2200]
+        },
+        {
+          length: 3400,
+          platforms: [[0, 360, 430], [470, 340, 420], [900, 320, 440], [1320, 340, 405], [1760, 320, 430], [2180, 350, 410], [2630, 770, 430]],
+          ledges: [[260, 100, 340], [620, 95, 310], [1050, 95, 335], [1510, 95, 315], [1980, 100, 330], [2420, 100, 310]],
+          spikes: [[290, 40], [990, 50], [1850, 48], [2720, 45]],
+          ice: [[1370, 180], [2220, 120]],
+          drops: [760, 1550, 2390],
+          mice: [[510, 580], [1800, 1880], [2700, 2770]],
+          fires: [650, 1430, 2280]
+        },
+        {
+          length: 3800,
+          platforms: [[0, 340, 430], [440, 310, 420], [850, 300, 440], [1250, 300, 415], [1650, 300, 440], [2050, 310, 410], [2470, 320, 435], [2900, 900, 430]],
+          ledges: [[200, 105, 335], [540, 95, 315], [960, 100, 335], [1360, 100, 320], [1770, 105, 325], [2180, 100, 310], [2600, 100, 325]],
+          spikes: [[230, 46], [920, 55], [1710, 48], [2530, 48], [3000, 52]],
+          ice: [[475, 145], [1270, 175], [2080, 155], [2925, 110]],
+          drops: [650, 1140, 1900, 2780],
+          mice: [[500, 565], [1300, 1360], [2100, 2160], [2960, 3030]],
+          fires: [690, 1450, 2250, 3080]
+        },
+        {
+          length: 4200,
+          platforms: [[0, 330, 430], [430, 300, 415], [830, 300, 440], [1230, 300, 410], [1630, 300, 435], [2030, 300, 405], [2430, 310, 440], [2840, 300, 410], [3260, 940, 430]],
+          ledges: [[185, 90, 325], [530, 90, 310], [930, 95, 330], [1330, 90, 305], [1740, 90, 320], [2140, 95, 300], [2540, 90, 325], [2960, 95, 300]],
+          spikes: [[210, 45], [590, 45], [1010, 55], [1690, 48], [2100, 45], [2900, 48], [3350, 55]],
+          ice: [[850, 120], [1640, 100], [2445, 160], [3280, 115]],
+          drops: [480, 1060, 1480, 1970, 2380, 3160],
+          mice: [[500, 565], [1300, 1360], [2100, 2160], [2880, 2940], [3350, 3420]],
+          fires: [700, 1450, 2250, 3000, 3500]
+        },
+        {
+          length: 4700,
+          platforms: [[0, 330, 430], [430, 290, 415], [820, 290, 440], [1210, 290, 405], [1600, 290, 435], [1990, 290, 405], [2380, 290, 440], [2770, 290, 405], [3160, 300, 435], [3560, 1140, 430]],
+          ledges: [[165, 90, 320], [520, 90, 305], [900, 90, 325], [1290, 90, 300], [1680, 90, 315], [2070, 90, 295], [2460, 90, 320], [2850, 90, 295], [3250, 90, 310], [3770, 100, 315]],
+          spikes: [[190, 45], [475, 48], [870, 52], [1260, 48], [1650, 52], [2040, 48], [2430, 52], [2820, 48], [3210, 50], [3630, 55]],
+          ice: [[435, 110], [825, 125], [1605, 120], [2385, 125], [3165, 130], [3570, 140]],
+          drops: [550, 940, 1330, 1720, 2110, 2500, 2890, 3280, 3690],
+          mice: [[500, 565], [1280, 1340], [2050, 2120], [2820, 2880], [3210, 3280], [3700, 3760]],
+          fires: [700, 1450, 2220, 3000, 3850, 4000]
+        }
+      ];
+
+      const MAP_SCALE = 1.6;
+
+      function terrainSegments(stage) {
+        return [...stage.platforms, ...stage.ledges];
+      }
+
+      function findPlatform(stage, x, width) {
+        const segments = terrainSegments(stage);
+        const candidates = segments
+          .filter(([px, pw]) => x >= px && x + width <= px + pw)
+          .sort((a, b) => a[2] - b[2]);
+        return candidates.find(candidate =>
+          !segments.some(other =>
+            other !== candidate &&
+            other[2] < candidate[2] &&
+            x < other[0] + other[1] &&
+            x + width > other[0]
+          )
+        ) || null;
+      }
+
+      function findExposedPlacement(stage, x, width) {
+        const direct = findPlatform(stage, x, width);
+        if (direct) return { x, width, platform: direct };
+
+        let closest = null;
+        let closestDistance = Infinity;
+        for (const [px, pw] of terrainSegments(stage)) {
+          if (pw < width) continue;
+          const end = px + pw - width;
+          for (let candidateX = px; candidateX <= end; candidateX += 8) {
+            const platform = findPlatform(stage, candidateX, width);
+            const distance = Math.abs(candidateX - x);
+            if (platform && distance < closestDistance) {
+              closest = { x: candidateX, width, platform };
+              closestDistance = distance;
+            }
+          }
+          const platform = findPlatform(stage, end, width);
+          const distance = Math.abs(end - x);
+          if (platform && distance < closestDistance) {
+            closest = { x: end, width, platform };
+            closestDistance = distance;
+          }
+        }
+        return closest;
+      }
+
+      const stages = stageLayouts.map(layout => {
+        const scale = values => values.map(value => value * MAP_SCALE);
+        const stage = {
+          length: layout.length * MAP_SCALE,
+          platforms: layout.platforms.map(([x, width, top]) => [x * MAP_SCALE, width * MAP_SCALE, top]),
+          ledges: layout.ledges.map(([x, width, top]) => [x * MAP_SCALE, width * MAP_SCALE, top])
+        };
+        stage.spikes = layout.spikes
+          .map(([x, width]) => findExposedPlacement(stage, x * MAP_SCALE, width * MAP_SCALE))
+          .filter(Boolean);
+        stage.ice = layout.ice
+          .map(([x, width]) => findExposedPlacement(stage, x * MAP_SCALE, width * MAP_SCALE))
+          .filter(Boolean);
+        stage.drops = scale(layout.drops);
+        stage.mice = layout.mice.map(([minX, maxX]) => {
+          const placement = findExposedPlacement(stage, minX * MAP_SCALE, (maxX - minX) * MAP_SCALE);
+          return placement && { minX: placement.x, maxX: placement.x + placement.width, platform: placement.platform };
+        }).filter(Boolean);
+        stage.fires = layout.fires.map(x => {
+          const placement = findExposedPlacement(stage, x * MAP_SCALE - 8, 16);
+          return placement && { x: placement.x + placement.width / 2, platform: placement.platform };
+        }).filter(Boolean);
+        return stage;
+      });
+
+      const keys = new Set();
+      const player = { x: 65, y: 380, w: 27, h: 30, vx: 0, vy: 0, grounded: false, angle: 0, spin: 0 };
+      let stageIndex = 0;
+      let deathCount = 0;
+      let cameraX = 0;
+      let gameState = "home";
+      let lastTime = 0;
+      let elapsed = 0;
+      let drops = [];
+      let mice = [];
+      let fireEmitters = [];
+      let fireballs = [];
+      let particles = [];
+
+      function resizeCanvas() {
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = W * ratio;
+        canvas.height = H * ratio;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      }
+
+      function currentStage() { return stages[stageIndex]; }
+
+      function initStage() {
+        const stage = currentStage();
+        player.x = 65;
+        player.y = stage.platforms[0][2] - player.h;
+        player.vx = 0;
+        player.vy = 0;
+        player.grounded = true;
+        player.angle = 0;
+        player.spin = 0;
+        cameraX = 0;
+        elapsed = 0;
+        drops = stage.drops.map((x, i) => ({ x, y: -70 - (i % 2) * 90, active: false, done: false, speed: 0 }));
+        mice = stage.mice.map(({ minX, maxX, platform }) => ({
+          minX, maxX, x: (minX + maxX) / 2, direction: 1, speed: 62, platform
+        }));
+        fireEmitters = stage.fires.map(({ x, platform }, i) => ({
+          x, timer: .7 + (i % 2) * .55, platform
+        }));
+        fireballs = [];
+        particles = [];
+        updateHud();
+      }
+
+      function updateHud() {
+        stageLabel.textContent = `STAGE ${stageNames[stageIndex]} / 5`;
+        progressLabel.textContent = "낙서 길을 달려요";
+        deathLabel.textContent = `DEATHS ${deathCount}`;
+      }
+
+      function openOverlay(kind) {
+        gameState = kind;
+        overlay.hidden = false;
+        hud.hidden = true;
+        menuNote.textContent = "";
+        overlay.querySelector(".card").classList.toggle("stage-picker", kind === "select");
+        if (kind === "home") {
+          eyebrow.textContent = "A LITTLE PLATFORM ADVENTURE";
+          cardTitle.innerHTML = "노랑이의<br>낙서 여행";
+          cardDescription.innerHTML = "공중에 둥둥 떠 있는 낙서들 사이로,<br>다섯 장의 모험을 시작해 봐요.";
+          buttonRow.innerHTML = '<button class="action primary" id="startButton">게임 시작</button><button class="action" id="quitButton">게임 종료</button>';
+          document.getElementById("startButton").addEventListener("click", () => openOverlay("select"));
+          document.getElementById("quitButton").addEventListener("click", quitGame);
+        } else if (kind === "select") {
+          eyebrow.textContent = "CHOOSE YOUR PAGE";
+          cardTitle.textContent = "어느 길로 떠나 볼까요?";
+          cardDescription.textContent = "원하는 스테이지를 골라 바로 시작해요.";
+          buttonRow.innerHTML = `<div class="stage-options">${stageNames.map((name, i) => `
+            <button class="stage-card" data-stage="${i}" aria-label="스테이지 ${i + 1}: ${name}, 난이도 ${i + 1}">
+              <span class="stage-number">STAGE ${String(i + 1).padStart(2, "0")}</span>
+              <span class="stage-name">${name}</span>
+              <span class="stage-difficulty">${"★".repeat(i + 1)}${"☆".repeat(4 - i)}</span>
+            </button>`).join("")}</div><button class="action" id="backHomeButton">홈으로</button>`;
+          buttonRow.style.gridTemplateColumns = "1fr";
+          buttonRow.querySelectorAll("[data-stage]").forEach(button => {
+            button.addEventListener("click", () => {
+              stageIndex = Number(button.dataset.stage);
+              startGame(true);
+            });
+          });
+          document.getElementById("backHomeButton").addEventListener("click", () => openOverlay("home"));
+        } else if (kind === "menu") {
+          eyebrow.textContent = `PAUSED / STAGE ${String(stageIndex + 1).padStart(2, "0")}`;
+          cardTitle.textContent = "잠깐 쉬어 갈까요?";
+          cardDescription.textContent = "모험을 계속하거나, 처음부터 다시 시작할 수 있어요.";
+          buttonRow.innerHTML = '<button class="action primary" id="resumeButton">계속하기</button><button class="action" id="restartOverlayButton">스테이지 재시작</button><button class="action" id="exitButton">나가기</button>';
+          buttonRow.style.gridTemplateColumns = "1fr 1fr";
+          document.getElementById("resumeButton").addEventListener("click", resumeGame);
+          document.getElementById("restartOverlayButton").addEventListener("click", startGame);
+          document.getElementById("exitButton").addEventListener("click", () => openOverlay("home"));
+        } else if (kind === "complete") {
+          eyebrow.textContent = "ALL FIVE PAGES COMPLETE";
+          cardTitle.innerHTML = "멋진 모험이었어!";
+          cardDescription.innerHTML = "노랑이와 함께 낙서 길을 모두 건넜어요.<br>새로운 여행을 다시 시작해 볼까요?";
+          buttonRow.innerHTML = '<button class="action primary" id="againButton">다시 시작</button><button class="action" id="homeButton">홈으로</button>';
+          document.getElementById("againButton").addEventListener("click", () => { stageIndex = 0; startGame(true); });
+          document.getElementById("homeButton").addEventListener("click", () => openOverlay("home"));
+        }
+      }
+
+      function startGame(resetDeaths = false) {
+        if (resetDeaths) deathCount = 0;
+        overlay.hidden = true;
+        hud.hidden = false;
+        buttonRow.style.gridTemplateColumns = "";
+        overlay.querySelector(".card").classList.remove("stage-picker");
+        gameState = "playing";
+        initStage();
+      }
+
+      function resumeGame() {
+        overlay.hidden = true;
+        hud.hidden = false;
+        gameState = "playing";
+      }
+
+      function quitGame() {
+        menuNote.textContent = "이 창은 안전하게 닫을 수 없어요. 홈에서 모험을 다시 시작해 주세요.";
+      }
+
+      function restartStage() {
+        initStage();
+        gameState = "playing";
+      }
+
+      function findSurface(x, previousBottom, nextBottom) {
+        let surface = null;
+        for (const [px, width, top] of currentStage().platforms) {
+          if (x + player.w > px && x < px + width && previousBottom <= top + 16 && nextBottom >= top) {
+            if (surface === null || top < surface) surface = top;
+          }
+        }
+        for (const [px, width, top] of currentStage().ledges) {
+          if (x + player.w > px && x < px + width && previousBottom <= top + 16 && nextBottom >= top) {
+            if (surface === null || top < surface) surface = top;
+          }
+        }
+        return surface;
+      }
+
+      function isOnIce() {
+        return currentStage().ice.some(({ x, width, platform }) => player.x + player.w > x && player.x < x + width &&
+          player.y + player.h >= platform[2] - 4 && player.y + player.h <= platform[2] + 9);
+      }
+
+      function resetPlayer() {
+        deathCount++;
+        initStage();
+      }
+
+      function addBurst(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 45 + Math.random() * 110;
+          particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 35, life: .45, color, size: 2 + Math.random() * 3 });
+        }
+      }
+
+      function update(dt) {
+        if (gameState !== "playing") return;
+        elapsed += dt;
+        const stage = currentStage();
+        const ice = isOnIce();
+        const acceleration = ice ? 980 : 1850;
+        const maxSpeed = 255;
+        const friction = ice ? 0.985 : 0.80;
+        const direction = (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) - (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
+        if (direction) player.vx += direction * acceleration * dt;
+        else player.vx *= Math.pow(friction, dt * 60);
+        player.vx = Math.max(-maxSpeed, Math.min(maxSpeed, player.vx));
+        if (Math.abs(player.vx) < 4 && !direction) player.vx = 0;
+
+        const previousX = player.x;
+        const previousBottom = player.y + player.h;
+        player.x += player.vx * dt;
+        player.x = Math.max(0, Math.min(stage.length - 30, player.x));
+        if (player.vx !== 0) {
+          const solids = [...stage.platforms, ...stage.ledges];
+          for (const [px, width, top] of solids) {
+            const crossedRight = player.vx > 0 && previousX + player.w <= px && player.x + player.w > px;
+            const crossedLeft = player.vx < 0 && previousX >= px + width && player.x < px + width;
+            if (!crossedRight && !crossedLeft) continue;
+            if (previousBottom > top + 16 && player.y < H) {
+              player.x = crossedRight ? px - player.w : px + width;
+              player.vx = 0;
+              break;
+            }
+          }
+        }
+        if (player.grounded && keys.has("Space")) {
+          player.vy = -585;
+          player.grounded = false;
+          player.spin = (player.vx < 0 ? -1 : 1) * Math.PI * 2;
+        }
+        player.vy += GRAVITY * dt;
+        player.y += player.vy * dt;
+        player.grounded = false;
+        if (player.vy >= 0) {
+          const surface = findSurface(player.x, previousBottom, player.y + player.h);
+          if (surface !== null) {
+            player.y = surface - player.h;
+            player.vy = 0;
+            player.grounded = true;
+            player.angle = 0;
+          }
+        }
+        if (!player.grounded && player.spin !== 0) {
+          const directionSign = Math.sign(player.spin);
+          player.angle += directionSign * Math.min(Math.abs(player.spin), 12 * dt);
+          player.spin -= directionSign * Math.min(Math.abs(player.spin), 12 * dt);
+        } else if (player.grounded) player.angle = 0;
+
+        for (const drop of drops) {
+          if (!drop.active && !drop.done && player.x + W * .8 > drop.x) drop.active = true;
+          if (drop.active && !drop.done) {
+            const previousDropBottom = drop.y + 18;
+            drop.speed += 1450 * dt;
+            drop.y += drop.speed * dt;
+            const landing = findPlatform(stage, drop.x - 1, 2);
+            if (landing && previousDropBottom <= landing[2] && drop.y + 18 >= landing[2]) {
+              drop.y = landing[2] - 18;
+              drop.done = true;
+              addBurst(drop.x, landing[2] - 3, "#bb7451", 6);
+            } else if (drop.y > H) {
+              drop.done = true;
+              addBurst(drop.x, H - 12, "#bb7451", 6);
+            }
+            if (rectsOverlap(player.x + 3, player.y + 3, player.w - 6, player.h - 6, drop.x - 18, drop.y - 20, 36, 36)) resetPlayer();
+          }
+        }
+
+        for (const { x, width, platform } of stage.spikes) {
+          if (platform && rectsOverlap(player.x + 4, player.y + 4, player.w - 8, player.h - 5, x, platform[2] - 22, width, 22)) resetPlayer();
+        }
+        for (const mouse of mice) {
+          if (!mouse.platform) continue;
+          mouse.x += mouse.direction * mouse.speed * dt;
+          if (mouse.x <= mouse.minX) { mouse.x = mouse.minX; mouse.direction = 1; }
+          if (mouse.x >= mouse.maxX) { mouse.x = mouse.maxX; mouse.direction = -1; }
+          const top = mouse.platform[2];
+          if (rectsOverlap(player.x + 3, player.y + 3, player.w - 6, player.h - 5, mouse.x - 12, top - 19, 24, 19)) resetPlayer();
+        }
+        for (const emitter of fireEmitters) {
+          if (!emitter.platform) continue;
+          emitter.timer -= dt;
+          if (emitter.timer <= 0) {
+            const dir = player.x < emitter.x ? -1 : 1;
+            fireballs.push({
+              x: emitter.x, y: emitter.platform[2] - 10, direction: dir,
+              minX: emitter.platform[0] + 8, maxX: emitter.platform[0] + emitter.platform[1] - 8, age: 0
+            });
+            emitter.timer += 2;
+          }
+        }
+        for (const fireball of fireballs) {
+          fireball.x += fireball.direction * 245 * dt;
+          fireball.age += dt;
+          if (rectsOverlap(player.x + 3, player.y + 3, player.w - 6, player.h - 5, fireball.x - 10, fireball.y - 12, 20, 18)) resetPlayer();
+        }
+        fireballs = fireballs.filter(fireball => fireball.age < 3 && fireball.x >= fireball.minX && fireball.x <= fireball.maxX);
+        if (player.y > H + 100) resetPlayer();
+
+        for (const particle of particles) {
+          particle.life -= dt;
+          particle.x += particle.vx * dt;
+          particle.y += particle.vy * dt;
+          particle.vy += 260 * dt;
+        }
+        particles = particles.filter(p => p.life > 0);
+
+        cameraX = Math.max(0, Math.min(stage.length - W, player.x - W * .32));
+        if (player.x + player.w >= stage.length - 55) {
+          if (stageIndex === stages.length - 1) openOverlay("complete");
+          else {
+            stageIndex++;
+            initStage();
+          }
+        }
+      }
+
+      function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+      }
+
+      function drawBackground() {
+        const gradient = ctx.createLinearGradient(0, 0, 0, H);
+        gradient.addColorStop(0, "#e7f0e8");
+        gradient.addColorStop(1, "#f5f1e4");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        ctx.globalAlpha = .38;
+        ctx.strokeStyle = "#b8c5b6";
+        ctx.lineWidth = 1;
+        for (let x = -((cameraX * .16) % 42); x < W; x += 42) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 35; y < H; y += 42) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+        ctx.restore();
+
+        const deco = [
+          { x: 115, y: 132, type: "circle", color: "#eacb8c", r: 16 },
+          { x: 275, y: 220, type: "pencil", color: "#d98a79", r: 1 },
+          { x: 480, y: 105, type: "triangle", color: "#a7bd9c", r: 19 },
+          { x: 655, y: 205, type: "ring", color: "#9bb9bb", r: 13 },
+          { x: 810, y: 112, type: "pencil", color: "#d7a65a", r: 1 },
+          { x: 910, y: 260, type: "square", color: "#d8a1a0", r: 13 },
+          { x: 390, y: 270, type: "circle", color: "#d6b3c4", r: 9 }
+        ];
+        for (const d of deco) {
+          const x = ((d.x - cameraX * .25) % (W + 100) + W + 100) % (W + 100) - 30;
+          const bob = Math.sin(elapsed * 1.3 + d.x) * 6;
+          ctx.save();
+          ctx.translate(x, d.y + bob);
+          ctx.rotate(Math.sin(elapsed * .7 + d.x) * .12);
+          ctx.strokeStyle = d.color;
+          ctx.fillStyle = d.color;
+          ctx.globalAlpha = .85;
+          ctx.lineWidth = 2;
+          if (d.type === "circle") { ctx.beginPath(); ctx.arc(0, 0, d.r, 0, Math.PI * 2); ctx.stroke(); }
+          else if (d.type === "ring") { ctx.beginPath(); ctx.arc(0, 0, d.r, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill(); }
+          else if (d.type === "triangle") { ctx.beginPath(); ctx.moveTo(0, -d.r); ctx.lineTo(d.r, d.r); ctx.lineTo(-d.r, d.r); ctx.closePath(); ctx.stroke(); }
+          else if (d.type === "square") { ctx.strokeRect(-d.r, -d.r, d.r * 2, d.r * 2); }
+          else {
+            ctx.lineWidth = 5; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(-2, -24); ctx.lineTo(-2, 20); ctx.stroke();
+            ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-2, 20); ctx.lineTo(-2, 27); ctx.stroke();
+          }
+          ctx.restore();
+        }
+        ctx.fillStyle = "rgba(255,253,246,.55)";
+        ctx.font = "11px 'DM Mono', monospace";
+        ctx.fillText("✳", 70 - (cameraX * .12 % W), 290 + Math.sin(elapsed) * 4);
+        ctx.fillText("＋", 730 - (cameraX * .12 % W), 92 + Math.sin(elapsed * .8) * 4);
+      }
+
+      function drawPlatform(x, width, top, type) {
+        const sx = x - cameraX;
+        if (sx + width < -5 || sx > W + 5) return;
+        ctx.fillStyle = type === "ledge" ? "#a9c2a8" : "#6f9b79";
+        ctx.fillRect(sx, top, width, H - top + 15);
+        ctx.fillStyle = type === "ledge" ? "#6d9170" : "#416b50";
+        ctx.fillRect(sx, top, width, 8);
+        ctx.fillStyle = "rgba(255,255,255,.25)";
+        for (let i = 14; i < width; i += 29) {
+          ctx.fillRect(sx + i, top + 18 + (i % 3) * 9, 3, 3);
+          ctx.fillRect(sx + i + 10, top + 52 + (i % 2) * 8, 2, 2);
+        }
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        drawBackground();
+        const stage = currentStage();
+        for (const [x, width, top] of stage.platforms) drawPlatform(x, width, top, "ground");
+        for (const [x, width, top] of stage.ledges) drawPlatform(x, width, top, "ledge");
+
+        for (const { x, width, platform } of stage.ice) {
+          const sx = x - cameraX;
+          ctx.fillStyle = "rgba(171, 224, 231, .88)";
+          ctx.fillRect(sx, platform[2] - 3, width, 7);
+          ctx.fillStyle = "#fff";
+          for (let i = 10; i < width; i += 25) {
+            ctx.beginPath(); ctx.moveTo(sx + i, platform[2] - 2); ctx.lineTo(sx + i + 4, platform[2] - 2); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.stroke();
+          }
+        }
+
+        for (const { x, width, platform } of stage.spikes) {
+          const sx = x - cameraX;
+          const count = Math.max(2, Math.floor(width / 12));
+          ctx.fillStyle = "#d87961";
+          ctx.strokeStyle = "#8f5347";
+          ctx.lineWidth = 1.2;
+          for (let i = 0; i < count; i++) {
+            const sw = width / count;
+            ctx.beginPath(); ctx.moveTo(sx + i * sw, platform[2]); ctx.lineTo(sx + (i + .5) * sw, platform[2] - 22); ctx.lineTo(sx + (i + 1) * sw, platform[2]); ctx.closePath(); ctx.fill(); ctx.stroke();
+          }
+        }
+
+        for (const emitter of fireEmitters) {
+          if (!emitter.platform) continue;
+          const x = emitter.x - cameraX;
+          const top = emitter.platform[2];
+          ctx.fillStyle = "#79574a";
+          ctx.fillRect(x - 9, top - 7, 18, 8);
+          ctx.fillStyle = "#ce7459";
+          ctx.fillRect(x - 6, top - 5, 12, 4);
+          const flicker = Math.sin(elapsed * 11 + emitter.x) * 2;
+          ctx.fillStyle = "#e9944f";
+          ctx.beginPath(); ctx.moveTo(x - 5, top - 7); ctx.quadraticCurveTo(x - 8, top - 17 - flicker, x, top - 19 - flicker); ctx.quadraticCurveTo(x + 9, top - 12, x + 5, top - 7); ctx.fill();
+        }
+
+        for (const fireball of fireballs) {
+          const x = fireball.x - cameraX;
+          const flicker = Math.sin(elapsed * 16 + fireball.x) * 2;
+          ctx.fillStyle = "#e66f43";
+          ctx.beginPath(); ctx.ellipse(x, fireball.y, 10, 9 + flicker, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ffd46a";
+          ctx.beginPath(); ctx.ellipse(x - fireball.direction * 2, fireball.y + 1, 5, 5 + flicker / 2, 0, 0, Math.PI * 2); ctx.fill();
+        }
+
+        for (const mouse of mice) {
+          if (!mouse.platform) continue;
+          const x = mouse.x - cameraX;
+          const top = mouse.platform[2];
+          ctx.save();
+          ctx.translate(x, top - 9);
+          ctx.scale(mouse.direction, 1);
+          ctx.strokeStyle = "#725b4f"; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(-9, 3); ctx.quadraticCurveTo(-19, -5, -17, 3); ctx.stroke();
+          ctx.fillStyle = "#8b7664";
+          ctx.beginPath(); ctx.ellipse(0, 1, 11, 7, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#a88a78";
+          ctx.beginPath(); ctx.arc(7, -5, 5, 0, Math.PI * 2); ctx.arc(3, -8, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#d99891"; ctx.beginPath(); ctx.arc(4, -8, 1.5, 0, Math.PI * 2); ctx.arc(12, -5, 1.7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#26352f"; ctx.beginPath(); ctx.arc(10, -6, 1, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        for (const drop of drops) {
+          if (drop.done || (!drop.active && drop.x - cameraX > W + 20) || drop.x - cameraX < -60) continue;
+          const x = drop.x - cameraX;
+          ctx.save(); ctx.translate(x, drop.y);
+          ctx.fillStyle = "#bd7454"; ctx.strokeStyle = "#754b3c"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-16, -12); ctx.lineTo(13, -12); ctx.lineTo(18, 8); ctx.lineTo(8, 18); ctx.lineTo(-15, 13); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = "rgba(255,235,208,.7)"; ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(-2, 1); ctx.stroke();
+          ctx.restore();
+          if (!drop.active && drop.y < 0) {
+            ctx.strokeStyle = "rgba(131,101,83,.25)";
+            ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(x, 12); ctx.lineTo(x, 90); ctx.stroke(); ctx.setLineDash([]);
+          }
+        }
+
+        drawGoal(stage.length - 50 - cameraX);
+
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / .45);
+          ctx.fillStyle = p.color; ctx.fillRect(p.x - cameraX, p.y, p.size, p.size);
+        }
+        ctx.globalAlpha = 1;
+
+        const px = player.x - cameraX + player.w / 2;
+        const py = player.y + player.h / 2;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(player.angle);
+        ctx.fillStyle = "rgba(38,53,47,.15)";
+        ctx.fillRect(-player.w / 2 + 3, player.h / 2 + 5, player.w - 1, 4);
+        ctx.fillStyle = "#f6ca45";
+        ctx.strokeStyle = "#26352f";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.roundRect(-player.w / 2, -player.h / 2, player.w, player.h, 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#26352f";
+        ctx.fillRect(-6, -2, 3, 3); ctx.fillRect(4, -2, 3, 3);
+        ctx.restore();
+      }
+
+      function drawGoal(x) {
+        if (x < -40 || x > W + 30) return;
+        ctx.strokeStyle = "#355b49"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(x, 430); ctx.lineTo(x, 325); ctx.stroke();
+        ctx.fillStyle = "#f6ca45"; ctx.strokeStyle = "#26352f"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x + 2, 327); ctx.lineTo(x + 42, 340); ctx.lineTo(x + 2, 353); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fffdf6"; ctx.font = "10px 'DM Mono', monospace"; ctx.fillText("GO!", x + 7, 344);
+        ctx.fillStyle = "#355b49"; ctx.beginPath(); ctx.ellipse(x, 431, 18, 4, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function frame(time) {
+        const dt = Math.min((time - lastTime) / 1000 || 0, .033);
+        lastTime = time;
+        update(dt);
+        draw();
+        requestAnimationFrame(frame);
+      }
+
+      startButton.addEventListener("click", () => openOverlay("select"));
+      quitButton.addEventListener("click", quitGame);
+      restartButton.addEventListener("click", restartStage);
+      menuButton.addEventListener("click", () => openOverlay("menu"));
+      window.addEventListener("keydown", event => {
+        if (["ArrowLeft", "ArrowRight", "Space"].includes(event.code)) event.preventDefault();
+        keys.add(event.code);
+        if (event.code === "Escape" && gameState === "playing") openOverlay("menu");
+        if (event.code === "Space" && gameState === "home") openOverlay("select");
+        if (event.code === "Escape" && gameState === "select") openOverlay("home");
+      });
+      window.addEventListener("keyup", event => keys.delete(event.code));
+      window.addEventListener("blur", () => keys.clear());
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+      initStage();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
